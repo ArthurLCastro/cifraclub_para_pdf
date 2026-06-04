@@ -1,5 +1,7 @@
 import argparse
+import logging
 import re
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -19,6 +21,19 @@ def criar_pasta_saida() -> Path:
     pasta = OUTPUTS_DIR / timestamp
     (pasta / "cifras_pdf").mkdir(parents=True)
     return pasta
+
+
+def configurar_log(pasta: Path) -> None:
+    log_path = pasta / "execucao.log"
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+        datefmt="%H:%M:%S",
+        handlers=[
+            logging.FileHandler(log_path, encoding="utf-8"),
+            logging.StreamHandler(sys.stdout),
+        ],
+    )
 
 
 def extrair_lista(page, url: str) -> tuple[str, list[str]]:
@@ -127,7 +142,7 @@ def juntar_pdfs(pasta_cifras: Path, saida: Path, capa: Path | None) -> None:
         writer.write(f)
 
     total = len(list(pasta_cifras.glob("*.pdf")))
-    print(f"\nPDF final gerado: {saida} ({total} música{'s' if total != 1 else ''})")
+    logging.info(f"PDF final gerado: {saida} ({total} música{'s' if total != 1 else ''})")
 
 
 def parse_args():
@@ -149,23 +164,26 @@ def main():
     final_pdf = pasta_saida / "repertorio_completo.pdf"
     capa_pdf = pasta_saida / "_capa.pdf" if args.capa else None
 
+    configurar_log(pasta_saida)
+    logging.info(f"URL: {args.url}")
+    logging.info(f"Parâmetros: colunas={args.colunas}, tabs={args.tabs}, diagramas={args.diagramas}, preto={args.preto}, capa={args.capa}")
     falhas = []
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=False)
         page = browser.new_page()
 
-        print(f"Buscando lista de músicas em: {args.url}")
+        logging.info(f"Buscando lista de músicas em: {args.url}")
         titulo, links = extrair_lista(page, args.url)
 
         if not links:
-            print("Nenhum link encontrado. Verifique a URL da lista.")
+            logging.error("Nenhum link encontrado. Verifique a URL da lista.")
             browser.close()
             return
 
-        print(f"Título: {titulo}")
-        print(f"{len(links)} músicas encontradas.")
-        print(f"Saída: {pasta_saida}\n")
+        logging.info(f"Título: {titulo}")
+        logging.info(f"{len(links)} músicas encontradas.")
+        logging.info(f"Saída: {pasta_saida}\n")
 
         if args.capa:
             gerar_capa_pdf(page, titulo, capa_pdf)
@@ -175,13 +193,11 @@ def main():
             nome_arquivo = f"{i:02d}_{nome}.pdf"
             caminho = pasta_cifras / nome_arquivo
 
-            print(f"[{i:02d}/{len(links)}] {nome}...", end=" ", flush=True)
-
             try:
                 baixar_cifra_pdf(page, url, caminho, args.colunas, args.tabs, args.diagramas, args.preto)
-                print("OK")
+                logging.info(f"[{i:02d}/{len(links)}] {nome} OK")
             except Exception as e:
-                print(f"ERRO: {e}")
+                logging.error(f"[{i:02d}/{len(links)}] {nome} ERRO: {e}")
                 falhas.append((i, url, str(e)))
 
             time.sleep(DELAY_SECONDS)
@@ -189,15 +205,16 @@ def main():
         browser.close()
 
     if falhas:
-        print(f"\n{len(falhas)} música(s) com falha:")
+        logging.error(f"{len(falhas)} música(s) com falha:")
         for i, url, erro in falhas:
-            print(f"  [{i:02d}] {url} — {erro}")
+            logging.error(f"  [{i:02d}] {url} — {erro}")
 
     pdfs_gerados = list(pasta_cifras.glob("*.pdf"))
     if pdfs_gerados:
+        logging.info("")
         juntar_pdfs(pasta_cifras, final_pdf, capa_pdf)
     else:
-        print("Nenhum PDF gerado, abortando junção.")
+        logging.error("Nenhum PDF gerado, abortando junção.")
 
 
 if __name__ == "__main__":

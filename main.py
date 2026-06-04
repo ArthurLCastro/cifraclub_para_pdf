@@ -54,6 +54,11 @@ def baixar_cifra_pdf(page, url_cifra: str, caminho_saida: Path) -> None:
     # Desativa tablaturas (marcado por padrão)
     if page.locator("#exib4").is_checked():
         page.locator("label[for='exib4']").click()
+    page.wait_for_timeout(500)
+
+    # Desativa diagramas no fim da cifra (marcado por padrão)
+    if page.locator("#exib3").is_checked():
+        page.locator("label[for='exib3']").click()
     page.wait_for_timeout(1500)
     page.pdf(path=str(caminho_saida), format="A4", print_background=True)
 

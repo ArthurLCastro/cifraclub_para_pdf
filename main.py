@@ -1,5 +1,5 @@
+import argparse
 import re
-import sys
 import time
 from pathlib import Path
 
@@ -36,7 +36,7 @@ def slug_para_nome(url: str) -> str:
     return partes[-1].replace("-", "_")
 
 
-def baixar_cifra_pdf(page, url_cifra: str, caminho_saida: Path) -> None:
+def baixar_cifra_pdf(page, url_cifra: str, caminho_saida: Path, colunas: bool, tabs: bool, diagramas: bool) -> None:
     url_impressao = url_cifra.rstrip("/") + "/imprimir.html"
     page.goto(url_impressao, wait_until="load")
     page.wait_for_selector(".cifra_cnt", timeout=15000)
@@ -46,20 +46,27 @@ def baixar_cifra_pdf(page, url_cifra: str, caminho_saida: Path) -> None:
     page.wait_for_selector("#c-exibir", state="visible", timeout=5000)
     page.wait_for_timeout(500)
 
-    # Ativa duas colunas (desmarcado por padrão)
-    if not page.locator("#exib1").is_checked():
+    # Duas colunas (desmarcado por padrão)
+    if colunas and not page.locator("#exib1").is_checked():
+        page.locator("label[for='exib1']").click()
+    elif not colunas and page.locator("#exib1").is_checked():
         page.locator("label[for='exib1']").click()
     page.wait_for_timeout(500)
 
-    # Desativa tablaturas (marcado por padrão)
-    if page.locator("#exib4").is_checked():
+    # Tablaturas (marcado por padrão)
+    if tabs and not page.locator("#exib4").is_checked():
+        page.locator("label[for='exib4']").click()
+    elif not tabs and page.locator("#exib4").is_checked():
         page.locator("label[for='exib4']").click()
     page.wait_for_timeout(500)
 
-    # Desativa diagramas no fim da cifra (marcado por padrão)
-    if page.locator("#exib3").is_checked():
+    # Diagramas no fim da cifra (marcado por padrão)
+    if diagramas and not page.locator("#exib3").is_checked():
+        page.locator("label[for='exib3']").click()
+    elif not diagramas and page.locator("#exib3").is_checked():
         page.locator("label[for='exib3']").click()
     page.wait_for_timeout(1500)
+
     page.pdf(path=str(caminho_saida), format="A4", print_background=True)
 
 
@@ -76,8 +83,17 @@ def juntar_pdfs(pasta: Path, saida: Path) -> None:
     print(f"\nPDF final gerado: {saida} ({len(arquivos)} músicas)")
 
 
+def parse_args():
+    parser = argparse.ArgumentParser(description="Baixa cifras do CifraClub em PDF.")
+    parser.add_argument("url", nargs="?", default=DEFAULT_LISTA_URL, help="URL do repertório")
+    parser.add_argument("--colunas", action=argparse.BooleanOptionalAction, default=False, help="Cifra em duas colunas (padrão: desativado)")
+    parser.add_argument("--tabs", action=argparse.BooleanOptionalAction, default=False, help="Incluir tablaturas (padrão: desativado)")
+    parser.add_argument("--diagramas", action=argparse.BooleanOptionalAction, default=False, help="Incluir diagramas no fim da cifra (padrão: desativado)")
+    return parser.parse_args()
+
+
 def main():
-    lista_url = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_LISTA_URL
+    args = parse_args()
 
     OUTPUT_DIR.mkdir(exist_ok=True)
     falhas = []
@@ -86,8 +102,8 @@ def main():
         browser = p.chromium.launch(headless=False)
         page = browser.new_page()
 
-        print(f"Buscando lista de músicas em: {lista_url}")
-        links = extrair_links_lista(page, lista_url)
+        print(f"Buscando lista de músicas em: {args.url}")
+        links = extrair_links_lista(page, args.url)
 
         if not links:
             print("Nenhum link encontrado. Verifique a URL da lista.")
@@ -104,7 +120,7 @@ def main():
             print(f"[{i:02d}/{len(links)}] {nome}...", end=" ", flush=True)
 
             try:
-                baixar_cifra_pdf(page, url, caminho)
+                baixar_cifra_pdf(page, url, caminho, args.colunas, args.tabs, args.diagramas)
                 print("OK")
             except Exception as e:
                 print(f"ERRO: {e}")

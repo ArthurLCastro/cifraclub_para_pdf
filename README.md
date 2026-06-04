@@ -26,9 +26,7 @@ https://www.cifraclub.com.br/<artista>/<musica>/imprimir.html
 ### Página de impressão
 - Renderiza a cifra formatada para impressão (HTML com CSS limpo, sem navegação)
 - Tem um painel lateral com opções: colunas, tablaturas, diagramas, capotraste, etc.
-- O script abre o painel clicando em **"exibir"** e interage com os controles:
-  - Ativa **"cifra em duas colunas"**
-  - Desativa **"tablaturas"**
+- O script abre o painel clicando em **"exibir"** e configura as opções conforme os argumentos passados na execução
 
 ---
 
@@ -37,7 +35,7 @@ https://www.cifraclub.com.br/<artista>/<musica>/imprimir.html
 1. **Ler a lista de músicas** acessando a URL do repertório com Playwright e extraindo todos os links das cifras
 2. **Para cada música da lista:**
    - Abrir a página de impressão com Playwright e aguardar o conteúdo carregar
-   - Configurar: ativar duas colunas e desativar tablaturas via clique nos controles do painel
+   - Configurar as opções de impressão via clique nos controles do painel (colunas, tablaturas, diagramas)
    - Salvar como PDF em `./cifras_pdf/`
    - Nomear o arquivo de forma ordenada (ex: `01_odres_novos.pdf`, `02_vem_espirito.pdf`)
 3. **Juntar todos os PDFs** em um único arquivo final (`repertorio_completo.pdf`)
@@ -67,6 +65,14 @@ python main.py
 
 # Executar com uma lista específica
 python main.py https://www.cifraclub.com.br/musico/<id>/repertorio/<id>/
+
+# Opções disponíveis (todas desativadas por padrão, exceto onde indicado)
+python main.py --colunas        # ativa cifra em duas colunas
+python main.py --tabs           # inclui tablaturas
+python main.py --diagramas      # inclui diagramas no fim da cifra
+
+# Exemplo combinado
+python main.py https://.../ --colunas --tabs
 ```
 
 ---

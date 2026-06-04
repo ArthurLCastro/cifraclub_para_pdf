@@ -36,36 +36,41 @@ def slug_para_nome(url: str) -> str:
     return partes[-1].replace("-", "_")
 
 
-def baixar_cifra_pdf(page, url_cifra: str, caminho_saida: Path, colunas: bool, tabs: bool, diagramas: bool) -> None:
+def baixar_cifra_pdf(page, url_cifra: str, caminho_saida: Path, colunas: bool, tabs: bool, diagramas: bool, preto: bool) -> None:
     url_impressao = url_cifra.rstrip("/") + "/imprimir.html"
     page.goto(url_impressao, wait_until="load")
     page.wait_for_selector(".cifra_cnt", timeout=15000)
 
+    # Seleciona cor preta para acordes e artista (letras já vêm pretas por padrão)
+    if preto:
+        page.locator("#js-color_acorde .t_cor1").click()
+        page.wait_for_timeout(200)
+
     # Abre o painel de opções
     page.click("#side-exibir")
     page.wait_for_selector("#c-exibir", state="visible", timeout=5000)
-    page.wait_for_timeout(500)
+    page.wait_for_timeout(200)
 
     # Duas colunas (desmarcado por padrão)
     if colunas and not page.locator("#exib1").is_checked():
         page.locator("label[for='exib1']").click()
     elif not colunas and page.locator("#exib1").is_checked():
         page.locator("label[for='exib1']").click()
-    page.wait_for_timeout(500)
+    page.wait_for_timeout(200)
 
     # Tablaturas (marcado por padrão)
     if tabs and not page.locator("#exib4").is_checked():
         page.locator("label[for='exib4']").click()
     elif not tabs and page.locator("#exib4").is_checked():
         page.locator("label[for='exib4']").click()
-    page.wait_for_timeout(500)
+    page.wait_for_timeout(200)
 
     # Diagramas no fim da cifra (marcado por padrão)
     if diagramas and not page.locator("#exib3").is_checked():
         page.locator("label[for='exib3']").click()
     elif not diagramas and page.locator("#exib3").is_checked():
         page.locator("label[for='exib3']").click()
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(1000)
 
     page.pdf(path=str(caminho_saida), format="A4", print_background=True)
 
@@ -89,6 +94,7 @@ def parse_args():
     parser.add_argument("--colunas", action=argparse.BooleanOptionalAction, default=False, help="Cifra em duas colunas (padrão: desativado)")
     parser.add_argument("--tabs", action=argparse.BooleanOptionalAction, default=False, help="Incluir tablaturas (padrão: desativado)")
     parser.add_argument("--diagramas", action=argparse.BooleanOptionalAction, default=False, help="Incluir diagramas no fim da cifra (padrão: desativado)")
+    parser.add_argument("--preto", action=argparse.BooleanOptionalAction, default=False, help="Usar cor preta para letras e título (padrão: desativado)")
     return parser.parse_args()
 
 
@@ -120,7 +126,7 @@ def main():
             print(f"[{i:02d}/{len(links)}] {nome}...", end=" ", flush=True)
 
             try:
-                baixar_cifra_pdf(page, url, caminho, args.colunas, args.tabs, args.diagramas)
+                baixar_cifra_pdf(page, url, caminho, args.colunas, args.tabs, args.diagramas, args.preto)
                 print("OK")
             except Exception as e:
                 print(f"ERRO: {e}")

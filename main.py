@@ -1,4 +1,5 @@
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -7,7 +8,7 @@ from playwright.sync_api import sync_playwright
 from pypdf import PdfWriter
 
 BASE_URL = "https://www.cifraclub.com.br"
-LISTA_URL = "https://www.cifraclub.com.br/musico/21286305/repertorio/51111501/"
+DEFAULT_LISTA_URL = "https://www.cifraclub.com.br/musico/21286305/repertorio/51111501/"
 OUTPUT_DIR = Path("cifras_pdf")
 FINAL_PDF = Path("repertorio_completo.pdf")
 DELAY_SECONDS = 1.5
@@ -36,10 +37,24 @@ def slug_para_nome(url: str) -> str:
 
 
 def baixar_cifra_pdf(page, url_cifra: str, caminho_saida: Path) -> None:
-    url_impressao = url_cifra.rstrip("/") + "/imprimir.html#tabs=false&columns=true"
-    page.goto(url_impressao, wait_until="domcontentloaded")
-    # Aguarda o conteúdo da cifra estar presente no DOM
-    page.wait_for_selector("pre, .cifra_cnt, #cifra_de_print", timeout=15000)
+    url_impressao = url_cifra.rstrip("/") + "/imprimir.html"
+    page.goto(url_impressao, wait_until="load")
+    page.wait_for_selector(".cifra_cnt", timeout=15000)
+
+    # Abre o painel de opções
+    page.click("#side-exibir")
+    page.wait_for_selector("#c-exibir", state="visible", timeout=5000)
+    page.wait_for_timeout(500)
+
+    # Ativa duas colunas (desmarcado por padrão)
+    if not page.locator("#exib1").is_checked():
+        page.locator("label[for='exib1']").click()
+    page.wait_for_timeout(500)
+
+    # Desativa tablaturas (marcado por padrão)
+    if page.locator("#exib4").is_checked():
+        page.locator("label[for='exib4']").click()
+    page.wait_for_timeout(1500)
     page.pdf(path=str(caminho_saida), format="A4", print_background=True)
 
 
@@ -57,6 +72,8 @@ def juntar_pdfs(pasta: Path, saida: Path) -> None:
 
 
 def main():
+    lista_url = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_LISTA_URL
+
     OUTPUT_DIR.mkdir(exist_ok=True)
     falhas = []
 
@@ -64,8 +81,8 @@ def main():
         browser = p.chromium.launch(headless=False)
         page = browser.new_page()
 
-        print("Buscando lista de músicas...")
-        links = extrair_links_lista(page, LISTA_URL)
+        print(f"Buscando lista de músicas em: {lista_url}")
+        links = extrair_links_lista(page, lista_url)
 
         if not links:
             print("Nenhum link encontrado. Verifique a URL da lista.")

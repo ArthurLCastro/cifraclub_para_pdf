@@ -26,12 +26,9 @@ https://www.cifraclub.com.br/<artista>/<musica>/imprimir.html
 ### Página de impressão
 - Renderiza a cifra formatada para impressão (HTML com CSS limpo, sem navegação)
 - Tem um painel lateral com opções: colunas, tablaturas, diagramas, capotraste, etc.
-- As configurações são passadas via fragmento de URL:
-  ```
-  /imprimir.html#tabs=false&columns=true
-  ```
-  - `columns=true` → cifra em duas colunas
-  - `tabs=false` → sem tablaturas
+- O script abre o painel clicando em **"exibir"** e interage com os controles:
+  - Ativa **"cifra em duas colunas"**
+  - Desativa **"tablaturas"**
 
 ---
 
@@ -39,8 +36,8 @@ https://www.cifraclub.com.br/<artista>/<musica>/imprimir.html
 
 1. **Ler a lista de músicas** acessando a URL do repertório com Playwright e extraindo todos os links das cifras
 2. **Para cada música da lista:**
-   - Montar a URL da página de impressão com `#tabs=false&columns=true`
-   - Abrir a página com Playwright e aguardar o conteúdo carregar
+   - Abrir a página de impressão com Playwright e aguardar o conteúdo carregar
+   - Configurar: ativar duas colunas e desativar tablaturas via clique nos controles do painel
    - Salvar como PDF em `./cifras_pdf/`
    - Nomear o arquivo de forma ordenada (ex: `01_odres_novos.pdf`, `02_vem_espirito.pdf`)
 3. **Juntar todos os PDFs** em um único arquivo final (`repertorio_completo.pdf`)
@@ -65,8 +62,11 @@ https://www.cifraclub.com.br/<artista>/<musica>/imprimir.html
 pip install -r requirements.txt
 playwright install chromium
 
-# Executar
+# Executar com a lista padrão
 python main.py
+
+# Executar com uma lista específica
+python main.py https://www.cifraclub.com.br/musico/<id>/repertorio/<id>/
 ```
 
 ---

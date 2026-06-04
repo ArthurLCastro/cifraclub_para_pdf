@@ -161,7 +161,6 @@ def main():
 
     pasta_saida = criar_pasta_saida()
     pasta_cifras = pasta_saida / "cifras_pdf"
-    final_pdf = pasta_saida / "repertorio_completo.pdf"
     capa_pdf = pasta_saida / "_capa.pdf" if args.capa else None
 
     configurar_log(pasta_saida)
@@ -180,6 +179,9 @@ def main():
             logging.error("Nenhum link encontrado. Verifique a URL da lista.")
             browser.close()
             return
+
+        nome_arquivo = re.sub(r'[\\/*?:"<>|]', "", titulo).strip()
+        final_pdf = pasta_saida / f"{nome_arquivo}.pdf"
 
         logging.info(f"Título: {titulo}")
         logging.info(f"{len(links)} músicas encontradas.")
@@ -213,6 +215,8 @@ def main():
     if pdfs_gerados:
         logging.info("")
         juntar_pdfs(pasta_cifras, final_pdf, capa_pdf)
+        if capa_pdf and capa_pdf.exists():
+            capa_pdf.unlink()
     else:
         logging.error("Nenhum PDF gerado, abortando junção.")
 

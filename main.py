@@ -94,6 +94,7 @@ def baixar_cifra_pdf(page, url_cifra: str, caminho_saida: Path, colunas: bool, t
     url_impressao = url_cifra.rstrip("/") + "/imprimir.html"
     page.goto(url_impressao, wait_until="load")
     page.wait_for_selector(".cifra_cnt", timeout=15000)
+    page.evaluate("document.querySelector('img.logo')?.remove()")
 
     # Seleciona cor preta para acordes e artista (letras já vêm pretas por padrão)
     if preto:

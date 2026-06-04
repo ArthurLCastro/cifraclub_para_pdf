@@ -11,13 +11,17 @@ BASE_URL = "https://www.cifraclub.com.br"
 DEFAULT_LISTA_URL = "https://www.cifraclub.com.br/musico/21286305/repertorio/51111501/"
 OUTPUT_DIR = Path("cifras_pdf")
 FINAL_PDF = Path("repertorio_completo.pdf")
+CAPA_PDF = Path("cifras_pdf/_capa.pdf")
 DELAY_SECONDS = 1.5
 
 
-def extrair_links_lista(page, url: str) -> list[str]:
+def extrair_lista(page, url: str) -> tuple[str, list[str]]:
     page.goto(url, wait_until="domcontentloaded")
     html = page.content()
     soup = BeautifulSoup(html, "html.parser")
+
+    titulo_tag = soup.find("span", class_="songbook-title")
+    titulo = titulo_tag.get_text(strip=True) if titulo_tag else "Repertório"
 
     links = []
     for a in soup.find_all("a", href=True):
@@ -28,12 +32,41 @@ def extrair_links_lista(page, url: str) -> list[str]:
             if full_url not in links:
                 links.append(full_url)
 
-    return links
+    return titulo, links
 
 
 def slug_para_nome(url: str) -> str:
     partes = url.rstrip("/").split("/")
     return partes[-1].replace("-", "_")
+
+
+def gerar_capa_pdf(page, titulo: str, caminho_saida: Path) -> None:
+    html = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  body {{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    margin: 0;
+    font-family: Arial, sans-serif;
+  }}
+  h1 {{
+    font-size: 36px;
+    text-align: center;
+    color: #000;
+  }}
+</style>
+</head>
+<body>
+  <h1>{titulo}</h1>
+</body>
+</html>"""
+    page.set_content(html, wait_until="load")
+    page.pdf(path=str(caminho_saida), format="A4")
 
 
 def baixar_cifra_pdf(page, url_cifra: str, caminho_saida: Path, colunas: bool, tabs: bool, diagramas: bool, preto: bool) -> None:
@@ -75,9 +108,12 @@ def baixar_cifra_pdf(page, url_cifra: str, caminho_saida: Path, colunas: bool, t
     page.pdf(path=str(caminho_saida), format="A4", print_background=True)
 
 
-def juntar_pdfs(pasta: Path, saida: Path) -> None:
+def juntar_pdfs(pasta: Path, saida: Path, com_capa: bool) -> None:
     writer = PdfWriter()
-    arquivos = sorted(pasta.glob("*.pdf"))
+    arquivos = sorted(f for f in pasta.glob("*.pdf") if f.name != "_capa.pdf")
+
+    if com_capa and CAPA_PDF.exists():
+        writer.append(str(CAPA_PDF))
 
     for arquivo in arquivos:
         writer.append(str(arquivo))
@@ -85,7 +121,8 @@ def juntar_pdfs(pasta: Path, saida: Path) -> None:
     with open(saida, "wb") as f:
         writer.write(f)
 
-    print(f"\nPDF final gerado: {saida} ({len(arquivos)} músicas)")
+    total = len(arquivos)
+    print(f"\nPDF final gerado: {saida} ({total} música{'s' if total != 1 else ''})")
 
 
 def parse_args():
@@ -94,7 +131,8 @@ def parse_args():
     parser.add_argument("--colunas", action=argparse.BooleanOptionalAction, default=False, help="Cifra em duas colunas (padrão: desativado)")
     parser.add_argument("--tabs", action=argparse.BooleanOptionalAction, default=False, help="Incluir tablaturas (padrão: desativado)")
     parser.add_argument("--diagramas", action=argparse.BooleanOptionalAction, default=False, help="Incluir diagramas no fim da cifra (padrão: desativado)")
-    parser.add_argument("--preto", action=argparse.BooleanOptionalAction, default=False, help="Usar cor preta para letras e título (padrão: desativado)")
+    parser.add_argument("--preto", action=argparse.BooleanOptionalAction, default=False, help="Usar cor preta para acordes e artista (padrão: desativado)")
+    parser.add_argument("--capa", action=argparse.BooleanOptionalAction, default=True, help="Adicionar página de capa com o título do repertório (padrão: ativado)")
     return parser.parse_args()
 
 
@@ -109,14 +147,18 @@ def main():
         page = browser.new_page()
 
         print(f"Buscando lista de músicas em: {args.url}")
-        links = extrair_links_lista(page, args.url)
+        titulo, links = extrair_lista(page, args.url)
 
         if not links:
             print("Nenhum link encontrado. Verifique a URL da lista.")
             browser.close()
             return
 
+        print(f"Título: {titulo}")
         print(f"{len(links)} músicas encontradas.\n")
+
+        if args.capa:
+            gerar_capa_pdf(page, titulo, CAPA_PDF)
 
         for i, url in enumerate(links, start=1):
             nome = slug_para_nome(url)
@@ -141,9 +183,9 @@ def main():
         for i, url, erro in falhas:
             print(f"  [{i:02d}] {url} — {erro}")
 
-    pdfs_gerados = sorted(OUTPUT_DIR.glob("*.pdf"))
+    pdfs_gerados = sorted(f for f in OUTPUT_DIR.glob("*.pdf") if f.name != "_capa.pdf")
     if pdfs_gerados:
-        juntar_pdfs(OUTPUT_DIR, FINAL_PDF)
+        juntar_pdfs(OUTPUT_DIR, FINAL_PDF, args.capa)
     else:
         print("Nenhum PDF gerado, abortando junção.")
 

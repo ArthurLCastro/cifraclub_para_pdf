@@ -1,6 +1,7 @@
 import argparse
 import re
 import time
+from datetime import datetime
 from pathlib import Path
 
 from bs4 import BeautifulSoup
@@ -9,10 +10,15 @@ from pypdf import PdfWriter
 
 BASE_URL = "https://www.cifraclub.com.br"
 DEFAULT_LISTA_URL = "https://www.cifraclub.com.br/musico/21286305/repertorio/51111501/"
-OUTPUT_DIR = Path("cifras_pdf")
-FINAL_PDF = Path("repertorio_completo.pdf")
-CAPA_PDF = Path("cifras_pdf/_capa.pdf")
+OUTPUTS_DIR = Path("outputs")
 DELAY_SECONDS = 1.5
+
+
+def criar_pasta_saida() -> Path:
+    timestamp = datetime.now().strftime("%Y-%m-%d_%Hh%Mm%Sseg")
+    pasta = OUTPUTS_DIR / timestamp
+    (pasta / "cifras_pdf").mkdir(parents=True)
+    return pasta
 
 
 def extrair_lista(page, url: str) -> tuple[str, list[str]]:
@@ -108,20 +114,19 @@ def baixar_cifra_pdf(page, url_cifra: str, caminho_saida: Path, colunas: bool, t
     page.pdf(path=str(caminho_saida), format="A4", print_background=True)
 
 
-def juntar_pdfs(pasta: Path, saida: Path, com_capa: bool) -> None:
+def juntar_pdfs(pasta_cifras: Path, saida: Path, capa: Path | None) -> None:
     writer = PdfWriter()
-    arquivos = sorted(f for f in pasta.glob("*.pdf") if f.name != "_capa.pdf")
 
-    if com_capa and CAPA_PDF.exists():
-        writer.append(str(CAPA_PDF))
+    if capa and capa.exists():
+        writer.append(str(capa))
 
-    for arquivo in arquivos:
+    for arquivo in sorted(pasta_cifras.glob("*.pdf")):
         writer.append(str(arquivo))
 
     with open(saida, "wb") as f:
         writer.write(f)
 
-    total = len(arquivos)
+    total = len(list(pasta_cifras.glob("*.pdf")))
     print(f"\nPDF final gerado: {saida} ({total} música{'s' if total != 1 else ''})")
 
 
@@ -139,7 +144,11 @@ def parse_args():
 def main():
     args = parse_args()
 
-    OUTPUT_DIR.mkdir(exist_ok=True)
+    pasta_saida = criar_pasta_saida()
+    pasta_cifras = pasta_saida / "cifras_pdf"
+    final_pdf = pasta_saida / "repertorio_completo.pdf"
+    capa_pdf = pasta_saida / "_capa.pdf" if args.capa else None
+
     falhas = []
 
     with sync_playwright() as p:
@@ -155,15 +164,16 @@ def main():
             return
 
         print(f"Título: {titulo}")
-        print(f"{len(links)} músicas encontradas.\n")
+        print(f"{len(links)} músicas encontradas.")
+        print(f"Saída: {pasta_saida}\n")
 
         if args.capa:
-            gerar_capa_pdf(page, titulo, CAPA_PDF)
+            gerar_capa_pdf(page, titulo, capa_pdf)
 
         for i, url in enumerate(links, start=1):
             nome = slug_para_nome(url)
             nome_arquivo = f"{i:02d}_{nome}.pdf"
-            caminho = OUTPUT_DIR / nome_arquivo
+            caminho = pasta_cifras / nome_arquivo
 
             print(f"[{i:02d}/{len(links)}] {nome}...", end=" ", flush=True)
 
@@ -183,9 +193,9 @@ def main():
         for i, url, erro in falhas:
             print(f"  [{i:02d}] {url} — {erro}")
 
-    pdfs_gerados = sorted(f for f in OUTPUT_DIR.glob("*.pdf") if f.name != "_capa.pdf")
+    pdfs_gerados = list(pasta_cifras.glob("*.pdf"))
     if pdfs_gerados:
-        juntar_pdfs(OUTPUT_DIR, FINAL_PDF, args.capa)
+        juntar_pdfs(pasta_cifras, final_pdf, capa_pdf)
     else:
         print("Nenhum PDF gerado, abortando junção.")
 
